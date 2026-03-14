@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — Cartelera Uruguaya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0e0e12;
+      --surface: #18181f;
+      --surface-hover: #222230;
+      --border: #2e2e3e;
+      --text: #e8e6f0;
+      --text-muted: #9996a8;
+      --accent: #FCC216;
+      --accent-hover: #ffd454;
+      --accent-ink: #17140a;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --container-max: 1240px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ─── Header ─── */
+    .admin-header {
+      background: linear-gradient(165deg, #141420 0%, #0e0e12 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.15rem 0;
+    }
+    .admin-header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      width: 100%;
+      padding: 0 2rem;
+    }
+    .admin-header h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+    .admin-header h1 span { color: var(--accent); }
+    .header-actions { display: flex; gap: .75rem; align-items: center; }
+
+    /* ─── Buttons ─── */
+    .btn {
+      font-family: inherit;
+      font-size: .82rem;
+      font-weight: 500;
+      padding: .5rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-danger:hover { opacity: .85; }
+    .btn-search { background: var(--surface); border-color: var(--border); color: var(--text); text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; }
+    .btn-search:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-sm { padding: .35rem .7rem; font-size: .78rem; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ─── TMDB Search Modal ─── */
+    .tmdb-modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+      z-index: 2000; display: none; align-items: center; justify-content: center; padding: 2rem;
+    }
+    .tmdb-modal-overlay.visible { display: flex; }
+    .tmdb-modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      max-width: 600px; width: 100%; max-height: 80vh; display: flex; flex-direction: column;
+      animation: tmdbIn .2s ease-out;
+    }
+    @keyframes tmdbIn { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform:none; } }
+    .tmdb-modal-header {
+      display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .tmdb-modal-header h3 { font-size: 1rem; flex: 1; }
+    .tmdb-modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.3rem; cursor: pointer; }
+    .tmdb-modal-close:hover { color: var(--text); }
+    .tmdb-search-row {
+      display: flex; gap: .5rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border);
+    }
+    .tmdb-search-row input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: .5rem .75rem; border-radius: var(--radius); font-family: inherit; font-size: .85rem; outline: none;
+    }
+    .tmdb-search-row input:focus { border-color: var(--accent); }
+    .tmdb-search-row input.tmdb-year-input { max-width: 70px; text-align: center; }
+    .tmdb-results { overflow-y: auto; flex: 1; padding: .5rem; }
+    .tmdb-results .empty { text-align: center; padding: 2rem; color: var(--text-muted); font-size: .85rem; }
+    .tmdb-result-row {
+      display: flex; gap: .75rem; padding: .65rem .75rem; border-radius: var(--radius);
+      cursor: pointer; transition: background .12s; align-items: center;
+    }
+    .tmdb-result-row:hover { background: var(--surface-hover); }
+    .tmdb-result-poster { width: 40px; height: 60px; object-fit: cover; border-radius: 4px; background: var(--bg); flex-shrink: 0; }
+    .tmdb-result-poster-ph { width: 40px; height: 60px; border-radius: 4px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: .8rem; flex-shrink: 0; }
+    .tmdb-result-info { flex: 1; min-width: 0; }
+    .tmdb-result-title { font-size: .88rem; font-weight: 600; }
+    .tmdb-result-year { font-size: .75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+    .tmdb-result-overview { font-size: .72rem; color: var(--text-muted); margin-top: .15rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .tmdb-result-id { font-size: .7rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+
+    .movie-title-link {
+      color: var(--text); text-decoration: none; font-weight: 600; font-size: .95rem;
+      transition: color .15s;
+    }
+    .movie-title-link:hover { color: var(--accent); }
+
+    /* ─── Login ─── */
+    .login-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .login-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      width: 340px;
+      text-align: center;
+    }
+    .login-box h2 { margin-bottom: 1.5rem; font-size: 1.3rem; }
+    .login-box input {
+      width: 100%;
+      padding: .6rem .8rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: inherit;
+      font-size: .9rem;
+      margin-bottom: 1rem;
+    }
+    .login-box input:focus { outline: none; border-color: var(--accent); }
+    .login-error { color: var(--danger); font-size: .82rem; margin-bottom: .75rem; display: none; }
+
+    /* ─── Dashboard ─── */
+    .dashboard { display: none; }
+    .dashboard-shell {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 0 2rem 2rem;
+    }
+    .stats-bar {
+      display: flex;
+      gap: 1rem;
+      padding: 1.25rem 0;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .75rem 1.25rem;
+      text-align: center;
+      min-width: 120px;
+    }
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .stat-label { font-size: .75rem; color: var(--text-muted); margin-top: .15rem; }
+    .stat-value.success { color: var(--success); }
+    .stat-value.warning { color: var(--warning); }
+
+    /* ─── Controls ─── */
+    .controls {
+      padding: 1rem 0;
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: .25rem;
+    }
+    .controls .search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: .5rem .8rem;
+      font-family: inherit;
+      font-size: .85rem;
+      width: 250px;
+    }
+    .controls .search-input:focus { outline: none; border-color: var(--accent); }
+    .filter-pills { display: flex; gap: .5rem; }
+    .pill {
+      padding: .35rem .8rem;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: .78rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .pill.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+    /* ─── Movie List ─── */
+    .movie-list { padding: 0; }
+    .movie-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: .75rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: .65rem;
+      transition: border-color .15s;
+    }
+    .movie-row:hover { border-color: var(--accent); }
+    .movie-row.unmatched { border-left: 3px solid var(--warning); }
+    .movie-row.matched { border-left: 3px solid var(--success); }
+    .movie-poster {
+      width: 45px;
+      height: 65px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .poster-placeholder {
+      width: 45px;
+      height: 65px;
+      border-radius: 4px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .movie-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .movie-title-text {
+      font-weight: 600;
+      font-size: .9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .movie-subtitle {
+      font-size: .75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .movie-meta {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      margin-top: .2rem;
+    }
+    .meta-tag {
+      font-size: .7rem;
+      font-family: 'JetBrains Mono', monospace;
+      padding: .15rem .4rem;
+      border-radius: 3px;
+      background: var(--bg);
+      color: var(--text-muted);
+    }
+    .meta-tag.tmdb { color: var(--success); border: 1px solid rgba(34,197,94,.3); }
+
+    /* ─── Match area ─── */
+    .match-area {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .match-input {
+      width: 280px;
+      padding: .4rem .6rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .78rem;
+    }
+    .match-input:focus { outline: none; border-color: var(--accent); }
+    .match-input::placeholder { color: var(--text-muted); opacity: .6; }
+
+    /* ─── Toast ─── */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .75rem 1.25rem;
+      font-size: .85rem;
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all .3s;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.success { border-color: var(--success); color: var(--success); }
+    .toast.error { border-color: var(--danger); color: var(--danger); }
+
+    /* ─── Console Panel ─── */
+    .console-wrapper {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: none;
+    }
+    .console-header {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: .6rem 2rem;
+      cursor: pointer;
+      user-select: none;
+      transition: background .12s;
+    }
+    .console-header:hover { background: var(--surface-hover); }
+    .console-chevron {
+      font-size: .65rem;
+      color: var(--text-muted);
+      transition: transform .2s;
+      width: 12px;
+      text-align: center;
+    }
+    .console-wrapper.open .console-chevron { transform: rotate(90deg); }
+    .console-title {
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: .03em;
+    }
+    .console-badge {
+      font-size: .65rem;
+      font-family: 'JetBrains Mono', monospace;
+      padding: .15rem .45rem;
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .console-badge.running {
+      color: var(--accent);
+      border-color: var(--accent);
+      animation: consolePulse 1.5s ease-in-out infinite;
+    }
+    .console-badge.done { color: var(--success); border-color: var(--success); }
+    .console-badge.error { color: var(--danger); border-color: var(--danger); }
+    @keyframes consolePulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+    .console-actions {
+      margin-left: auto;
+      display: flex;
+      gap: .35rem;
+    }
+    .console-panel {
+      display: none;
+      max-height: 55vh;
+      overflow-y: auto;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: .5rem 2rem .75rem;
+      background: #0c0e14;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .75rem;
+      line-height: 1.55;
+      scroll-behavior: smooth;
+    }
+    .console-wrapper.open .console-panel { display: block; }
+    .console-line {
+      white-space: pre-wrap;
+      word-break: break-all;
+      padding: .05rem 0;
+    }
+    .console-line .ts {
+      color: #555;
+      margin-right: .5rem;
+    }
+    .console-line.info { color: #9ca3af; }
+    .console-line.warn { color: var(--warning); }
+    .console-line.error { color: var(--danger); }
+    .console-line.highlight {
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .console-line.success {
+      color: var(--success);
+      font-weight: 500;
+    }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 768px) {
+      .admin-header { padding: .9rem 0; }
+      .admin-header-inner { padding: 0 1rem; }
+      .dashboard-shell { padding: 0 1rem 1rem; }
+      .stats-bar { flex-wrap: wrap; padding: 1rem 0; }
+      .controls { padding: .75rem 0; }
+      .controls .search-input { width: 100%; }
+      .movie-row { flex-wrap: wrap; }
+      .match-area { width: 100%; }
+      .match-input { flex: 1; }
+      .console-header { padding: .6rem 1rem; }
+      .console-panel { padding: .5rem 1rem .75rem; max-height: 40vh; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ─── Login View ─── -->
+  <div class="login-container" id="loginView">
+    <div class="login-box">
+      <h2>Cartelera <span style="font-family:'Instrument Serif', serif; font-style:italic; color:var(--accent);">Uruguaya</span></h2>
+      <p class="login-error" id="loginError">Incorrect password</p>
+      <input type="password" id="passwordInput" placeholder="Password" autofocus />
+      <button class="btn btn-primary" style="width:100%" id="loginBtn">Log in</button>
+    </div>
+  </div>
+
+  <!-- ─── Dashboard View ─── -->
+  <div class="dashboard" id="dashboardView">
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <h1>Cartelera <span style="font-family:'Instrument Serif', serif; font-style:italic; color:var(--accent);">Uruguaya</span> — Admin</h1>
+        <div class="header-actions">
+          <a href="/" class="btn btn-sm">← Back to site</a>
+          <button class="btn btn-sm btn-primary" id="scrapeBtn">Trigger Scrape</button>
+          <button class="btn btn-sm btn-danger" id="clearDbBtn">Clear DB</button>
+          <button class="btn btn-sm" id="logoutBtn">Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="dashboard-shell">
+
+    <div class="stats-bar" id="statsBar">
+      <div class="stat">
+        <div class="stat-value" id="statTotal">—</div>
+        <div class="stat-label">Total Movies</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value success" id="statMatched">—</div>
+        <div class="stat-label">TMDB Matched</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value warning" id="statUnmatched">—</div>
+        <div class="stat-label">Unmatched</div>
+      </div>
+    </div>
+
+    <!-- Console -->
+    <div class="console-wrapper" id="consoleWrapper">
+      <div class="console-header" id="consoleToggle">
+        <span class="console-chevron">▶</span>
+        <span class="console-title">CONSOLE</span>
+        <span class="console-badge" id="consoleBadge">idle</span>
+        <div class="console-actions">
+          <button class="btn btn-sm" id="consoleClearBtn" onclick="event.stopPropagation(); clearConsole();" title="Clear console">Clear</button>
+        </div>
+      </div>
+      <div class="console-panel" id="consolePanel"></div>
+    </div>
+
+    <div class="controls">
+      <input type="search" class="search-input" id="searchMovies" placeholder="Search movies…" />
+      <div class="filter-pills">
+        <button class="pill active" data-filter="all">All</button>
+        <button class="pill" data-filter="unmatched">Unmatched</button>
+        <button class="pill" data-filter="matched">Matched</button>
+      </div>
+    </div>
+
+    <div class="movie-list" id="movieList"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- ─── TMDB Search Modal ─── -->
+  <div class="tmdb-modal-overlay" id="tmdbOverlay">
+    <div class="tmdb-modal">
+      <div class="tmdb-modal-header">
+        <h3>Search TMDB</h3>
+        <button class="tmdb-modal-close" id="tmdbClose">&times;</button>
+      </div>
+      <div class="tmdb-search-row">
+        <input type="text" id="tmdbSearchQuery" placeholder="Title…" />
+        <button class="btn btn-sm btn-search" id="tmdbTranslateBtn" title="Translate to English">Aᵃ</button>
+        <input type="text" id="tmdbSearchYear" class="tmdb-year-input" placeholder="Year" />
+        <button class="btn btn-sm btn-primary" id="tmdbSearchBtn">Search</button>
+        <button class="btn btn-sm btn-search" id="tmdbGoogleBtn" title="Search on Google">🔍</button>
+      </div>
+      <div class="tmdb-results" id="tmdbResults">
+        <div class="empty">Search for a movie above</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api';
+    let token = sessionStorage.getItem('admin_token') || '';
+    let movies = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+
+    // ─── DOM refs ───
+    const loginView = document.getElementById('loginView');
+    const dashboardView = document.getElementById('dashboardView');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginError = document.getElementById('loginError');
+    const passwordInput = document.getElementById('passwordInput');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const scrapeBtn = document.getElementById('scrapeBtn');
+    const clearDbBtn = document.getElementById('clearDbBtn');
+    const movieList = document.getElementById('movieList');
+    const searchMovies = document.getElementById('searchMovies');
+    const toastEl = document.getElementById('toast');
+
+    // ─── Init ───
+    if (token) {
+      tryAutoLogin();
+    }
+
+    async function tryAutoLogin() {
+      try {
+        const res = await fetch(`${API}/admin/movies`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          showDashboard();
+          movies = await res.json();
+          render();
+        } else {
+          sessionStorage.removeItem('admin_token');
+          token = '';
+        }
+      } catch { /* show login */ }
+    }
+
+    // ─── Login ───
+    loginBtn.addEventListener('click', doLogin);
+    passwordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+
+    async function doLogin() {
+      const pw = passwordInput.value;
+      if (!pw) return;
+      try {
+        const res = await fetch(`${API}/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pw }),
+        });
+        if (res.ok) {
+          token = pw;
+          sessionStorage.setItem('admin_token', token);
+          showDashboard();
+          await loadMovies();
+        } else {
+          loginError.style.display = 'block';
+          passwordInput.select();
+        }
+      } catch {
+        loginError.textContent = 'Connection error';
+        loginError.style.display = 'block';
+      }
+    }
+
+    function showDashboard() {
+      loginView.style.display = 'none';
+      dashboardView.style.display = 'block';
+      // Auto-connect SSE so we see initial / in-progress scrape output
+      connectScrapeLog();
+    }
+
+    // ─── Logout ───
+    logoutBtn.addEventListener('click', () => {
+      sessionStorage.removeItem('admin_token');
+      token = '';
+      dashboardView.style.display = 'none';
+      loginView.style.display = 'flex';
+      passwordInput.value = '';
+      loginError.style.display = 'none';
+    });
+
+    // ─── Load movies ───
+    async function loadMovies() {
+      try {
+        const res = await fetch(`${API}/admin/movies`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Unauthorized');
+        movies = await res.json();
+        render();
+      } catch (err) {
+        showToast('Failed to load movies', 'error');
+      }
+    }
+
+    // ─── Filter / Search ───
+    document.querySelectorAll('.pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        currentFilter = pill.dataset.filter;
+        render();
+      });
+    });
+
+    searchMovies.addEventListener('input', () => {
+      searchQuery = normalizeSearchText(searchMovies.value);
+      render();
+    });
+
+    // ─── Render ───
+    function render() {
+      let filtered = movies;
+
+      if (currentFilter === 'unmatched') {
+        filtered = movies.filter(m => !m.tmdb_id);
+      } else if (currentFilter === 'matched') {
+        filtered = movies.filter(m => m.tmdb_id);
+      }
+
+      if (searchQuery) {
+        filtered = filtered.filter(m =>
+          normalizeSearchText(m.title).includes(searchQuery) ||
+          normalizeSearchText(m.original_title).includes(searchQuery) ||
+          normalizeSearchText(m.id).includes(searchQuery)
+        );
+      }
+
+      // Update stats
+      const matched = movies.filter(m => m.tmdb_id).length;
+      document.getElementById('statTotal').textContent = movies.length;
+      document.getElementById('statMatched').textContent = matched;
+      document.getElementById('statUnmatched').textContent = movies.length - matched;
+
+      // Render list
+      movieList.innerHTML = '';
+      if (filtered.length === 0) {
+        movieList.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:2rem;">No movies match the current filter.</p>';
+        return;
+      }
+
+      filtered.forEach(movie => {
+        const row = document.createElement('div');
+        row.className = `movie-row ${movie.tmdb_id ? 'matched' : 'unmatched'}`;
+        row.id = `row-${movie.id}`;
+
+        const posterHTML = movie.poster_url
+          ? `<img class="movie-poster" src="${esc(movie.poster_url)}" alt="" loading="lazy" />`
+          : `<div class="poster-placeholder">🎬</div>`;
+
+        const subtitle = movie.original_title && movie.original_title !== movie.title
+          ? `${esc(movie.original_title)} · ${movie.year || '—'}`
+          : `${movie.year || '—'}`;
+
+        const tmdbTag = movie.tmdb_id
+          ? `<span class="meta-tag tmdb">TMDB #${movie.tmdb_id}</span>`
+          : `<span class="meta-tag" style="color:var(--warning);">No TMDB</span>`;
+
+        const screeningsTag = `<span class="meta-tag">${movie.screening_count || 0} screening${movie.screening_count !== 1 ? 's' : ''}</span>`;
+
+        const matchAreaHTML = movie.tmdb_id
+          ? `<div class="match-area">
+               <input class="match-input" placeholder="Paste TMDB URL to re-match…" data-id="${esc(movie.id)}" />
+               <button class="btn btn-sm btn-primary match-btn" data-id="${esc(movie.id)}">Match</button>
+               <button class="btn btn-sm btn-danger unmatch-btn" data-id="${esc(movie.id)}" title="Remove TMDB match">✕</button>
+             </div>`
+          : `<div class="match-area">
+               <input class="match-input" placeholder="Paste TMDB URL…" data-id="${esc(movie.id)}" />
+               <button class="btn btn-sm btn-primary match-btn" data-id="${esc(movie.id)}">Match</button>
+            <button class="btn btn-sm btn-search search-tmdb-btn" data-id="${esc(movie.id)}" data-title="${esc(movie.original_title || movie.title)}" data-year="${movie.year || ''}" title="Search TMDB">🔍</button>
+             </div>`;
+
+        row.innerHTML = `
+          ${posterHTML}
+          <div class="movie-info">
+            <a class="movie-title-link" href="/?movie=${encodeURIComponent(movie.id)}" target="_blank" rel="noopener">${esc(movie.title)}</a>
+            <div class="movie-subtitle">${subtitle}</div>
+            <div class="movie-meta">${tmdbTag}${screeningsTag}</div>
+          </div>
+          ${matchAreaHTML}
+        `;
+
+        movieList.appendChild(row);
+      });
+
+      // Bind match buttons
+      movieList.querySelectorAll('.match-btn').forEach(btn => {
+        btn.addEventListener('click', () => matchMovie(btn.dataset.id));
+      });
+
+      // Bind unmatch buttons
+      movieList.querySelectorAll('.unmatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => unmatchMovie(btn.dataset.id));
+      });
+
+      // Bind enter key on match inputs
+      movieList.querySelectorAll('.match-input').forEach(input => {
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') matchMovie(input.dataset.id);
+        });
+      });
+
+      // Bind TMDB search buttons
+      movieList.querySelectorAll('.search-tmdb-btn').forEach(btn => {
+        btn.addEventListener('click', () => openTmdbSearch(btn.dataset.id, btn.dataset.title, btn.dataset.year));
+      });
+
+    }
+
+    // ─── Match a movie ───
+    async function matchMovie(movieId) {
+      const input = movieList.querySelector(`.match-input[data-id="${movieId}"]`);
+      const url = input?.value?.trim();
+      if (!url) {
+        showToast('Paste a TMDB URL first', 'error');
+        return;
+      }
+
+      const btn = movieList.querySelector(`.match-btn[data-id="${movieId}"]`);
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
+
+      try {
+        const res = await fetch(`${API}/admin/match`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({ movieId, tmdbUrl: url }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Match failed');
+
+        // Update local state
+        const idx = movies.findIndex(m => m.id === movieId);
+        if (idx >= 0 && data.movie) {
+          movies[idx] = { ...movies[idx], ...data.movie };
+        }
+
+        render();
+        showToast(`Matched: ${data.movie?.title || movieId}`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Match'; }
+      }
+    }
+
+    // ─── Unmatch a movie ───
+    async function unmatchMovie(movieId) {
+      if (!confirm('Remove TMDB match for this movie?')) return;
+
+      try {
+        const res = await fetch(`${API}/admin/unmatch`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify({ movieId }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unmatch failed');
+
+        const idx = movies.findIndex(m => m.id === movieId);
+        if (idx >= 0 && data.movie) {
+          movies[idx] = { ...movies[idx], ...data.movie };
+        }
+
+        render();
+        showToast('TMDB match removed', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ─── Trigger scrape ───
+    scrapeBtn.addEventListener('click', async () => {
+      scrapeBtn.disabled = true;
+      scrapeBtn.textContent = 'Scraping…';
+      consolePanel.innerHTML = ''; // clear old output
+      setBadge('running', 'running');
+      openConsole();
+      connectScrapeLog();
+
+      try {
+        const res = await fetch(`${API}/scrape`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Scrape failed');
+        showToast('Scrape complete!', 'success');
+        await loadMovies();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        scrapeBtn.disabled = false;
+        scrapeBtn.textContent = 'Trigger Scrape';
+      }
+    });
+
+    // ─── Clear DB ───
+    clearDbBtn.addEventListener('click', async () => {
+      if (!confirm('Clear the entire database? This removes movies, screenings, and scrape logs.')) return;
+
+      clearDbBtn.disabled = true;
+      clearDbBtn.textContent = 'Clearing…';
+      openConsole();
+      appendLog({ ts: new Date().toISOString(), level: 'warn', message: '[admin] Clearing database…' });
+      try {
+        const res = await fetch(`${API}/admin/clear-db`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const text = await res.text();
+        const contentType = res.headers.get('content-type') || '';
+        let data = null;
+        if (contentType.includes('application/json')) {
+          try {
+            data = text ? JSON.parse(text) : null;
+          } catch {
+            throw new Error('Server returned invalid JSON for Clear DB.');
+          }
+        }
+
+        if (!res.ok) {
+          if (!data && /Cannot POST\s+\/api\/admin\/clear-db/i.test(text || '')) {
+            throw new Error('Clear DB endpoint is not loaded in the running server. Restart the backend and try again.');
+          }
+          throw new Error(data?.error || `Failed to clear database (HTTP ${res.status})`);
+        }
+
+        if (!data) {
+          throw new Error('Clear DB succeeded but server did not return JSON.');
+        }
+
+        movies = [];
+        render();
+        appendLog({ ts: new Date().toISOString(), level: 'success', message: '[admin] Database cleared.' });
+        setBadge('idle', 'idle');
+        showToast('Database cleared', 'success');
+      } catch (err) {
+        appendLog({ ts: new Date().toISOString(), level: 'error', message: `[admin] Clear DB failed: ${err.message}` });
+        showToast(err.message, 'error');
+      } finally {
+        clearDbBtn.disabled = false;
+        clearDbBtn.textContent = 'Clear DB';
+      }
+    });
+
+    // ─── Console Panel ───
+    const consoleWrapper = document.getElementById('consoleWrapper');
+    const consoleToggle = document.getElementById('consoleToggle');
+    const consolePanel = document.getElementById('consolePanel');
+    const consoleBadge = document.getElementById('consoleBadge');
+    let sseSource = null;
+
+    consoleToggle.addEventListener('click', () => {
+      consoleWrapper.classList.toggle('open');
+      if (consoleWrapper.classList.contains('open')) {
+        consolePanel.scrollTop = consolePanel.scrollHeight;
+      }
+    });
+
+    function openConsole() {
+      consoleWrapper.classList.add('open');
+    }
+
+    function clearConsole() {
+      consolePanel.innerHTML = '';
+      setBadge('idle', '');
+    }
+
+    function setBadge(state, text) {
+      consoleBadge.className = 'console-badge' + (state ? ' ' + state : '');
+      consoleBadge.textContent = text || state || 'idle';
+    }
+
+    function appendLog(entry) {
+      const line = document.createElement('div');
+      let cssClass = 'console-line ' + (entry.level || 'info');
+
+      // Highlight scrape summary lines
+      const msg = entry.message || '';
+      if (msg.includes('═══')) cssClass = 'console-line highlight';
+      else if (msg.includes('All scrapers finished')) cssClass = 'console-line success';
+      else if (msg.startsWith('[scrape]   ✓')) cssClass = 'console-line success';
+      else if (msg.startsWith('[scrape]   ✗')) cssClass = 'console-line error';
+
+      line.className = cssClass;
+
+      const ts = entry.ts ? new Date(entry.ts).toLocaleTimeString() : '';
+      line.innerHTML = `<span class="ts">${esc(ts)}</span>${esc(msg)}`;
+      consolePanel.appendChild(line);
+
+      // Auto-scroll if near bottom
+      const isNearBottom = consolePanel.scrollHeight - consolePanel.scrollTop - consolePanel.clientHeight < 80;
+      if (isNearBottom) consolePanel.scrollTop = consolePanel.scrollHeight;
+    }
+
+    function connectScrapeLog() {
+      // If already connected, don't re-connect
+      if (sseSource && sseSource.readyState !== EventSource.CLOSED) return;
+
+      setBadge('running', 'connecting');
+
+      // EventSource doesn't support custom headers, use query param for auth
+      sseSource = new EventSource(`${API}/admin/scrape-log?token=${encodeURIComponent(token)}`);
+
+      sseSource.onmessage = (e) => {
+        try {
+          const entry = JSON.parse(e.data);
+          appendLog(entry);
+          // If we're receiving log entries, scrape is active (or replaying buffer)
+          if (consoleBadge.textContent === 'connecting') setBadge('running', 'running');
+        } catch {}
+      };
+
+      sseSource.addEventListener('done', (e) => {
+        try {
+          const summary = JSON.parse(e.data);
+          setBadge('done', `done in ${summary.elapsed}s`);
+        } catch {
+          setBadge('done', 'done');
+        }
+        // Keep connection open to receive future scrape events
+      });
+
+      sseSource.onerror = () => {
+        setBadge('error', 'disconnected');
+        sseSource.close();
+        sseSource = null;
+      };
+    }
+
+    // ─── Helpers ───
+    function esc(str) {
+      if (!str) return '';
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function normalizeSearchText(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    let toastTimer;
+    function showToast(msg, type) {
+      clearTimeout(toastTimer);
+      toastEl.textContent = msg;
+      toastEl.className = `toast visible ${type}`;
+      toastTimer = setTimeout(() => { toastEl.classList.remove('visible'); }, 3500);
+    }
+
+    // ─── TMDB Search Modal ───
+    const tmdbOverlay = document.getElementById('tmdbOverlay');
+    const tmdbClose = document.getElementById('tmdbClose');
+    const tmdbSearchQuery = document.getElementById('tmdbSearchQuery');
+    const tmdbSearchYear = document.getElementById('tmdbSearchYear');
+    const tmdbSearchBtn = document.getElementById('tmdbSearchBtn');
+    const tmdbResults = document.getElementById('tmdbResults');
+    let tmdbTargetMovieId = null;
+
+    function openTmdbSearch(movieId, title, year) {
+      tmdbTargetMovieId = movieId;
+      tmdbSearchQuery.value = title || '';
+      tmdbSearchYear.value = year || '';
+      tmdbResults.innerHTML = '<div class="empty">Press Search or hit Enter</div>';
+      tmdbOverlay.classList.add('visible');
+      tmdbSearchQuery.focus();
+      // Auto-search on open
+      if (title) doTmdbSearch();
+    }
+
+    function closeTmdbSearch() {
+      tmdbOverlay.classList.remove('visible');
+      tmdbTargetMovieId = null;
+    }
+
+    tmdbClose.addEventListener('click', closeTmdbSearch);
+    tmdbOverlay.addEventListener('click', (e) => { if (e.target === tmdbOverlay) closeTmdbSearch(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tmdbOverlay.classList.contains('visible')) closeTmdbSearch(); });
+
+    tmdbSearchBtn.addEventListener('click', doTmdbSearch);
+    tmdbSearchQuery.addEventListener('keydown', (e) => { if (e.key === 'Enter') doTmdbSearch(); });
+    tmdbSearchYear.addEventListener('keydown', (e) => { if (e.key === 'Enter') doTmdbSearch(); });
+
+    // Translate button
+    const tmdbTranslateBtn = document.getElementById('tmdbTranslateBtn');
+    tmdbTranslateBtn.addEventListener('click', async () => {
+      const text = tmdbSearchQuery.value.trim();
+      if (!text) return;
+      tmdbTranslateBtn.disabled = true;
+      tmdbTranslateBtn.textContent = '…';
+      try {
+        const res = await fetch(`${API}/admin/translate?text=${encodeURIComponent(text)}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (data.translated && data.translated !== text) {
+          tmdbSearchQuery.value = data.translated;
+          showToast(`Translated: "${text}" → "${data.translated}"`, 'success');
+        } else {
+          showToast('No translation needed or available', 'success');
+        }
+      } catch (err) {
+        showToast('Translation failed', 'error');
+      } finally {
+        tmdbTranslateBtn.disabled = false;
+        tmdbTranslateBtn.textContent = 'Aᵃ';
+      }
+    });
+
+    // Google search button
+    document.getElementById('tmdbGoogleBtn').addEventListener('click', () => {
+      const query = tmdbSearchQuery.value.trim();
+      if (!query) return;
+      const year = tmdbSearchYear.value.trim();
+      const q = encodeURIComponent(query + (year ? ' ' + year : '') + ' tmdb');
+      window.open(`https://www.google.com/search?q=${q}`, '_blank');
+    });
+
+    async function doTmdbSearch() {
+      const query = tmdbSearchQuery.value.trim();
+      if (!query) return;
+      const year = tmdbSearchYear.value.trim();
+
+      tmdbResults.innerHTML = '<div class="empty">Searching…</div>';
+      tmdbSearchBtn.disabled = true;
+
+      try {
+        const params = new URLSearchParams({ query });
+        if (year) params.set('year', year);
+        const res = await fetch(`${API}/admin/search-tmdb?${params}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const results = await res.json();
+
+        if (!results.length) {
+          tmdbResults.innerHTML = '<div class="empty">No results found. Try a different title or remove the year.</div>';
+          return;
+        }
+
+        tmdbResults.innerHTML = '';
+        results.forEach(r => {
+          const row = document.createElement('div');
+          row.className = 'tmdb-result-row';
+          row.innerHTML = `
+            ${r.poster_url
+              ? `<img class="tmdb-result-poster" src="${esc(r.poster_url)}" alt="" loading="lazy" />`
+              : `<div class="tmdb-result-poster-ph">🎬</div>`}
+            <div class="tmdb-result-info">
+              <div class="tmdb-result-title">${esc(r.title)}</div>
+              ${r.original_title && r.original_title !== r.title ? `<div class="tmdb-result-year">${esc(r.original_title)}</div>` : ''}
+              <div class="tmdb-result-year">${r.year || '—'}</div>
+              ${r.overview ? `<div class="tmdb-result-overview">${esc(r.overview)}</div>` : ''}
+            </div>
+            <div class="tmdb-result-id">#${r.tmdb_id}</div>
+          `;
+          row.addEventListener('click', () => selectTmdbResult(r));
+          tmdbResults.appendChild(row);
+        });
+      } catch (err) {
+        tmdbResults.innerHTML = `<div class="empty" style="color:var(--danger)">Error: ${esc(err.message)}</div>`;
+      } finally {
+        tmdbSearchBtn.disabled = false;
+      }
+    }
+
+    function selectTmdbResult(result) {
+      if (!tmdbTargetMovieId) return;
+      const movieId = tmdbTargetMovieId; // save before close resets it
+      // Fill the match input for this movie and auto-submit
+      const input = movieList.querySelector(`.match-input[data-id="${movieId}"]`);
+      if (input) {
+        input.value = result.url;
+      }
+      closeTmdbSearch();
+      // Auto-match
+      matchMovie(movieId);
+    }
+
+  </script>
+</body>
+</html>
