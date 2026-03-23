@@ -21,12 +21,14 @@ function migrate(db) {
       original_title TEXT,
       original_language TEXT,
       year          INTEGER,
+      release_date  TEXT,
       poster_url    TEXT,
       blurb         TEXT,
       trailer_url   TEXT,
       director      TEXT,
       cast_list     TEXT,
       tmdb_id       INTEGER,
+      letterboxd_rating REAL,
       is_upcoming   INTEGER DEFAULT 0,
       created_at    TEXT DEFAULT (datetime('now')),
       updated_at    TEXT DEFAULT (datetime('now'))
@@ -76,6 +78,12 @@ function migrate(db) {
   }
   if (!cols.includes('original_language')) {
     db.exec("ALTER TABLE movies ADD COLUMN original_language TEXT");
+  }
+  if (!cols.includes('release_date')) {
+    db.exec("ALTER TABLE movies ADD COLUMN release_date TEXT");
+  }
+  if (!cols.includes('letterboxd_rating')) {
+    db.exec("ALTER TABLE movies ADD COLUMN letterboxd_rating REAL");
   }
 
   const linkCols = db.prepare("PRAGMA table_info(movie_cinema_links)").all().map(c => c.name);

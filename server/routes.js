@@ -67,11 +67,13 @@ router.get('/screenings', (req, res) => {
       m.original_title,
       m.original_language,
       m.year,
+      m.tmdb_id,
       m.poster_url,
       m.blurb,
       m.trailer_url,
       m.director,
-      m.cast_list
+      m.cast_list,
+      m.letterboxd_rating
     FROM screenings s
     JOIN movies m ON m.id = s.movie_id
     WHERE ${where.join(' AND ')}
@@ -382,12 +384,13 @@ router.post('/admin/match', adminAuth, async (req, res) => {
 
     db.prepare(`
       UPDATE movies SET
-        title = ?, original_title = ?, poster_url = ?, blurb = ?,
+        title = ?, original_title = ?, release_date = COALESCE(release_date, ?), poster_url = ?, blurb = ?,
         trailer_url = ?, director = ?, cast_list = ?, tmdb_id = ?,
         updated_at = datetime('now')
       WHERE id = ?
     `).run(
       displayTitle, originalTitle,
+      meta.release_date || null,
       meta.poster_url, meta.blurb,
       trailerUrl, credits?.director || null, credits?.cast || null,
       meta.tmdb_id, movieId

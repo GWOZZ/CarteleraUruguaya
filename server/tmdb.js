@@ -110,6 +110,7 @@ async function fetchById(tmdbId) {
     blurb,
     display_title: title,
     original_language: origLang,
+    release_date: base.release_date || null,
     year,
   };
 }

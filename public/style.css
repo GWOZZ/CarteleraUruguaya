@@ -634,6 +634,41 @@ a.cinema-badge-link:hover {
   margin-bottom: .5rem;
 }
 
+.modal-letterboxd {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .7rem;
+  padding: .3rem .6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  width: fit-content;
+}
+
+.letterboxd-stars {
+  letter-spacing: .04em;
+  color: #f2c355;
+  font-size: .88rem;
+}
+
+.letterboxd-value {
+  font-family: var(--font-mono);
+  font-size: .78rem;
+  color: var(--text-muted);
+}
+
+.letterboxd-link {
+  color: var(--accent);
+  font-size: .78rem;
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+
+.letterboxd-link:hover {
+  color: var(--accent-hover);
+}
+
 .modal-credits {
   font-size: .85rem;
   color: var(--text);
@@ -1048,9 +1083,17 @@ a.screening-venue.venue-link:hover {
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding: .75rem 1.25rem;
+  padding: .75rem .75rem .75rem 1.25rem;
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
+}
+
+.cal-day-header-main {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .cal-day-header h3 {
@@ -1058,6 +1101,44 @@ a.screening-venue.venue-link:hover {
   font-weight: 600;
   color: var(--text);
   text-transform: capitalize;
+}
+
+.cal-day-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-left: auto;
+  transition: color .15s, border-color .15s, background .15s;
+}
+
+.cal-day-toggle:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.cal-day-toggle-arrow {
+  display: block;
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  transform-origin: 50% 50%;
+  transition: transform .18s ease;
+}
+
+.cal-day-toggle[aria-expanded="true"] .cal-day-toggle-arrow {
+  transform: rotate(90deg);
+}
+
+.cal-day-section.cal-day-collapsed .cal-day-header {
+  border-bottom: none;
 }
 
 .cal-today-badge {

@@ -23,6 +23,7 @@ let currentSort = 'title';           // 'date' | 'title' | 'screenings' | 'year'
 let sortAsc = true;                  // true = ascending (default), false = descending
 let calendarWeekStart = null;        // Date object for the week's start (today)
 let calendarMaxDate = null;          // Last date that still has screenings for active filters
+let collapsedCalendarDays = new Set();
 let debounceTimer = null;
 
 // ─── DOM refs ───────────────────────────────────────────────────────
@@ -287,6 +288,8 @@ function renderGrid() {
         title: s.title,
         original_title: s.original_title,
         year: s.year,
+        tmdb_id: s.tmdb_id,
+        letterboxd_rating: s.letterboxd_rating,
         poster_url: s.poster_url,
         blurb: s.blurb,
         trailer_url: s.trailer_url,
@@ -440,6 +443,7 @@ function openUpcomingModal(movie) {
   document.getElementById('modalOriginalTitle').textContent =
     movie.original_title && movie.original_title !== movie.title ? movie.original_title : '';
   document.getElementById('modalYear').textContent = movie.year ? `${movie.year}` : '';
+  setModalLetterboxdRating(movie.letterboxd_rating, movie.tmdb_id);
 
   const creditsEl = document.getElementById('modalCredits');
   const creditsParts = [];
@@ -504,6 +508,7 @@ function openModal(movie, opts = {}) {
   document.getElementById('modalOriginalTitle').textContent =
     movie.original_title && movie.original_title !== movie.title ? movie.original_title : '';
   document.getElementById('modalYear').textContent = movie.year ? `${movie.year}` : '';
+  setModalLetterboxdRating(movie.letterboxd_rating, movie.tmdb_id);
 
   // Director & Cast
   const creditsEl = document.getElementById('modalCredits');
@@ -575,9 +580,8 @@ function openModal(movie, opts = {}) {
   });
 
   const dayOptions = [...new Set(sortedScreenings.map(s => s.screen_date).filter(Boolean))];
-  const cinemaOptions = [...new Set(sortedScreenings.map(s => s.cinema_id).filter(Boolean))];
   const initialDay = opts.day && dayOptions.includes(opts.day) ? opts.day : 'all';
-  const filtersState = { day: initialDay, cinema: 'all', venue: 'all' };
+  const filtersState = { day: initialDay, version: 'all', venue: 'all' };
 
   const filtersWrap = document.createElement('div');
   filtersWrap.className = 'modal-screening-filters';
@@ -587,8 +591,8 @@ function openModal(movie, opts = {}) {
       <select id="modalDayFilter"></select>
     </div>
     <div class="modal-filter-field">
-      <label for="modalCinemaFilter">Cine</label>
-      <select id="modalCinemaFilter"></select>
+      <label for="modalVersionFilter">Versión</label>
+      <select id="modalVersionFilter"></select>
     </div>
     <div class="modal-filter-field">
       <label for="modalVenueFilter">Ubicación</label>
@@ -602,20 +606,34 @@ function openModal(movie, opts = {}) {
   container.appendChild(rowsWrap);
 
   const daySelect = filtersWrap.querySelector('#modalDayFilter');
-  const cinemaSelect = filtersWrap.querySelector('#modalCinemaFilter');
+  const versionSelect = filtersWrap.querySelector('#modalVersionFilter');
   const venueSelect = filtersWrap.querySelector('#modalVenueFilter');
 
+  function getScreeningVersion(screening) {
+    const tags = Array.isArray(screening.tags) ? screening.tags.map(normalizeSearchText) : [];
+    if (tags.some(t => t.includes('doblada') || t.includes('dobl'))) return 'doblada';
+    if (tags.some(t => t.includes('subtitulada') || t.includes('subtitul'))) return 'subtitulada';
+
+    const raw = normalizeSearchText(`${screening.language || ''} ${screening.subtitles || ''}`);
+    if (raw.includes('doblada') || raw.includes('dobl')) return 'doblada';
+    if (raw.includes('subtitulada') || raw.includes('subtitul') || raw.includes(' sub')) return 'subtitulada';
+    if (screening.subtitles && String(screening.subtitles).trim()) return 'subtitulada';
+    return 'unknown';
+  }
+
   daySelect.innerHTML = `<option value="all">Todos los días</option>${dayOptions.map(d => `<option value="${d}">${formatDateShort(d)}</option>`).join('')}`;
-  cinemaSelect.innerHTML = `<option value="all">Todos los cines</option>${cinemaOptions.map(cid => {
-    const name = cinemas.find(c => c.id === cid)?.name || cid;
-    return `<option value="${cid}">${escHTML(name)}</option>`;
-  }).join('')}`;
+  versionSelect.innerHTML = `
+    <option value="all">Todas</option>
+    <option value="doblada">Doblada</option>
+    <option value="subtitulada">Subtitulada</option>
+  `;
+
   function updateVenueOptions() {
-    const filteredByCinema = sortedScreenings.filter(s => {
-      if (filtersState.cinema === 'all') return true;
-      return s.cinema_id === filtersState.cinema;
+    const filteredByVersion = sortedScreenings.filter(s => {
+      if (filtersState.version === 'all') return true;
+      return getScreeningVersion(s) === filtersState.version;
     });
-    const venueOptions = [...new Set(filteredByCinema.map(s => s.venue || '').filter(Boolean))]
+    const venueOptions = [...new Set(filteredByVersion.map(s => s.venue || '').filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'es'));
 
     venueSelect.innerHTML = `<option value="all">Todas las ubicaciones</option>${venueOptions.map(v => `<option value="${escHTML(v)}">${escHTML(v)}</option>`).join('')}`;
@@ -632,9 +650,9 @@ function openModal(movie, opts = {}) {
   function renderFilteredRows() {
     const filtered = sortedScreenings.filter(s => {
       const byDay = filtersState.day === 'all' || s.screen_date === filtersState.day;
-      const byCinema = filtersState.cinema === 'all' || s.cinema_id === filtersState.cinema;
+      const byVersion = filtersState.version === 'all' || getScreeningVersion(s) === filtersState.version;
       const byVenue = filtersState.venue === 'all' || (s.venue || '') === filtersState.venue;
-      return byDay && byCinema && byVenue;
+      return byDay && byVersion && byVenue;
     });
 
     rowsWrap.innerHTML = '';
@@ -683,8 +701,8 @@ function openModal(movie, opts = {}) {
     filtersState.day = daySelect.value;
     renderFilteredRows();
   });
-  cinemaSelect.addEventListener('change', () => {
-    filtersState.cinema = cinemaSelect.value;
+  versionSelect.addEventListener('change', () => {
+    filtersState.version = versionSelect.value;
     updateVenueOptions();
     renderFilteredRows();
   });
@@ -716,6 +734,8 @@ async function openMovieById(movieId) {
         title: s.title,
         original_title: s.original_title,
         year: s.year,
+        tmdb_id: s.tmdb_id,
+        letterboxd_rating: s.letterboxd_rating,
         poster_url: s.poster_url,
         blurb: s.blurb,
         trailer_url: s.trailer_url,
@@ -737,6 +757,8 @@ async function openMovieById(movieId) {
         title: s.title,
         original_title: s.original_title,
         year: s.year,
+        tmdb_id: s.tmdb_id,
+        letterboxd_rating: s.letterboxd_rating,
         poster_url: s.poster_url,
         blurb: s.blurb,
         trailer_url: s.trailer_url,
@@ -791,6 +813,28 @@ function normalizeSearchText(str) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
+}
+
+function setModalLetterboxdRating(rawRating, tmdbId) {
+  const el = document.getElementById('modalLetterboxdRating');
+  const value = Number(rawRating);
+  if (!Number.isFinite(value) || value <= 0) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+
+  const rating = Math.min(5, Math.max(0, value));
+  const rounded = Math.round(rating);
+  const stars = `${'★'.repeat(rounded)}${'☆'.repeat(Math.max(0, 5 - rounded))}`;
+  const link = tmdbId ? `<a class="letterboxd-link" href="https://letterboxd.com/tmdb/${encodeURIComponent(String(tmdbId))}/" target="_blank" rel="noopener" onclick="event.stopPropagation()">Letterboxd</a>` : '';
+
+  el.innerHTML = `
+    <span class="letterboxd-stars">${stars}</span>
+    <span class="letterboxd-value">${rating.toFixed(1)}/5</span>
+    ${link}
+  `;
+  el.style.display = 'inline-flex';
 }
 
 // Mini SVG icons
@@ -961,8 +1005,36 @@ function renderCalendar(screenings) {
 
     const headerEl = document.createElement('div');
     headerEl.className = 'cal-day-header';
-    headerEl.innerHTML = `<h3>${formatDayHeader(dateObj)}</h3>${today ? '<span class="cal-today-badge">Hoy</span>' : ''}`;
+    const isCollapsed = collapsedCalendarDays.has(dateStr);
+    if (isCollapsed) daySection.classList.add('cal-day-collapsed');
+
+    headerEl.innerHTML = `
+      <div class="cal-day-header-main">
+        <h3>${formatDayHeader(dateObj)}</h3>
+        ${today ? '<span class="cal-today-badge">Hoy</span>' : ''}
+      </div>
+      <button class="cal-day-toggle" type="button" aria-label="Minimizar día" aria-expanded="${!isCollapsed}" title="Minimizar/expandir día">
+        <svg class="cal-day-toggle-arrow" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+          <path d="M4 2.4L9 6L4 9.6Z"></path>
+        </svg>
+      </button>
+    `;
     daySection.appendChild(headerEl);
+
+    const contentEl = document.createElement('div');
+    contentEl.className = 'cal-day-content';
+    contentEl.hidden = isCollapsed;
+
+    const toggleBtn = headerEl.querySelector('.cal-day-toggle');
+    toggleBtn.addEventListener('click', () => {
+      const willCollapse = !contentEl.hidden;
+      contentEl.hidden = willCollapse;
+      daySection.classList.toggle('cal-day-collapsed', willCollapse);
+      toggleBtn.setAttribute('aria-expanded', String(!willCollapse));
+      toggleBtn.setAttribute('aria-label', willCollapse ? 'Expandir día' : 'Minimizar día');
+      if (willCollapse) collapsedCalendarDays.add(dateStr);
+      else collapsedCalendarDays.delete(dateStr);
+    });
 
     const movies = [...moviesMap.values()].sort((a, b) => {
       const aTime = a.screenings[0]?.screen_time || '';
@@ -974,7 +1046,7 @@ function renderCalendar(screenings) {
       const emptyEl = document.createElement('div');
       emptyEl.className = 'cal-no-screenings';
       emptyEl.textContent = 'Sin funciones';
-      daySection.appendChild(emptyEl);
+      contentEl.appendChild(emptyEl);
     } else {
       movies.forEach(movie => {
         const movieEl = document.createElement('div');
@@ -1033,9 +1105,11 @@ function renderCalendar(screenings) {
           </div>
         `;
 
-        daySection.appendChild(movieEl);
+        contentEl.appendChild(movieEl);
       });
     }
+
+    daySection.appendChild(contentEl);
 
     calendarDaysEl.appendChild(daySection);
   }
